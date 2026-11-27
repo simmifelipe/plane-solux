@@ -435,6 +435,12 @@ export class ModulesStore implements IModuleStore {
         set(this.moduleMap, [moduleId], { ...originalModuleDetails, ...data });
       });
       const response = await this.moduleService.patchModule(workspaceSlug, projectId, moduleId, data);
+      // Solar: the API fills the end date when a Demanda is completed without one
+      if (response?.target_date !== undefined && response.target_date !== this.getModuleById(moduleId)?.target_date) {
+        runInAction(() => {
+          set(this.moduleMap, [moduleId, "target_date"], response.target_date);
+        });
+      }
       return response;
     } catch (error) {
       console.error("Failed to update module in module store", error);

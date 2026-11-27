@@ -70,7 +70,13 @@ from plane.bgtasks.webhook_task import model_activity
 from .. import BaseAPIView, BaseViewSet
 from plane.bgtasks.recent_visited_task import recent_visited_task
 from plane.utils.host import base_host
-from plane.utils.module_rules import ERR_COMPLETED_MODULE, ERR_OPEN_TASKS, completed_modules, completion_blocked
+from plane.utils.module_rules import (
+    ERR_COMPLETED_MODULE,
+    ERR_OPEN_TASKS,
+    completed_modules,
+    completion_blocked,
+    fill_completion_date,
+)
 from plane.bgtasks.module_email_task import notify_module_changes
 
 
@@ -317,6 +323,8 @@ class ModuleViewSet(BaseViewSet):
 
         if serializer.is_valid():
             serializer.save()
+            # Solar: a Demanda created as completed gets today as its end date
+            fill_completion_date(serializer.instance, None, request.user.user_timezone)
             notify_module_changes(
                 serializer.instance, None, None, request.user.id, base_host(request=request, is_app=True)
             )
@@ -710,6 +718,11 @@ class ModuleViewSet(BaseViewSet):
 
         if serializer.is_valid():
             serializer.save()
+            # Solar: completing a Demanda without an end date sets it to today
+            requested_data = request.data
+            filled_date = fill_completion_date(serializer.instance, old_status, request.user.user_timezone)
+            if filled_date:
+                requested_data = {**request.data, "target_date": filled_date.isoformat()}
             notify_module_changes(
                 serializer.instance,
                 old_status,
@@ -760,7 +773,7 @@ class ModuleViewSet(BaseViewSet):
             model_activity.delay(
                 model_name="module",
                 model_id=str(module["id"]),
-                requested_data=request.data,
+                requested_data=requested_data,
                 current_instance=current_instance,
                 actor_id=request.user.id,
                 slug=slug,

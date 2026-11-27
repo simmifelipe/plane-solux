@@ -1,5 +1,8 @@
 # Solar: business rules for modules ("Demandas")
 
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
 from plane.db.models import Issue, Module
 from plane.db.models.state import StateGroup
 
@@ -33,3 +36,23 @@ def completed_modules(module_ids):
     if not module_ids:
         return []
     return list(Module.objects.filter(pk__in=module_ids, status=COMPLETED).values_list("id", flat=True))
+
+
+def fill_completion_date(module, old_status, user_timezone=None):
+    """When `module` has just become 'completed' and has no end date, set it to today (user's timezone).
+
+    The end date never goes before the start date (a start date in the future is kept as the end date).
+    Returns the date that was set, or None when nothing changed.
+    """
+    if module.status != COMPLETED or old_status == COMPLETED or module.target_date is not None:
+        return None
+    try:
+        tz = ZoneInfo(user_timezone or "America/Sao_Paulo")
+    except Exception:
+        tz = ZoneInfo("America/Sao_Paulo")
+    end_date = datetime.now(tz).date()
+    if module.start_date and module.start_date > end_date:
+        end_date = module.start_date
+    Module.objects.filter(pk=module.pk).update(target_date=end_date)
+    module.target_date = end_date
+    return end_date

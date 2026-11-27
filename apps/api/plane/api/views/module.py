@@ -29,7 +29,7 @@ from plane.api.serializers import (
 )
 from plane.app.permissions import ProjectEntityPermission
 from plane.bgtasks.issue_activities_task import issue_activity
-from plane.utils.module_rules import ERR_COMPLETED_MODULE, ERR_OPEN_TASKS, completion_blocked
+from plane.utils.module_rules import ERR_COMPLETED_MODULE, ERR_OPEN_TASKS, completion_blocked, fill_completion_date
 from plane.bgtasks.module_email_task import notify_module_changes
 from plane.db.models import (
     Issue,
@@ -501,6 +501,8 @@ class ModuleDetailAPIEndpoint(BaseAPIView):
                     status=status.HTTP_409_CONFLICT,
                 )
             serializer.save()
+            # Solar: completing a Demanda without an end date sets it to today
+            fill_completion_date(serializer.instance, old_status, request.user.user_timezone)
             notify_module_changes(
                 serializer.instance,
                 old_status,
