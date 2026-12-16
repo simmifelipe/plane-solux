@@ -1886,5 +1886,91 @@
     "banner": "This request was converted into a Demanda.",
     "banner_named": "This request was converted into the Demanda “{name}”.",
     "open_module": "Open Demanda"
+  },
+  "reports": "Reports",
+  "workspace_report": {
+    "eyebrow": "Management report",
+    "title": "Demandas overview",
+    "period": {
+      "label": "Period",
+      "month": "This month",
+      "quarter": "This quarter",
+      "year": "This year",
+      "all": "All time",
+      "range": "{from} to {to}",
+      "all_time": "All time"
+    },
+    "kpi": {
+      "delivered": "Delivered",
+      "delivered_hint": "{count, plural, one {# task completed} other {# tasks completed}}",
+      "active": "In progress",
+      "active_hint": "{count, plural, =0 {none paused} one {# paused} other {# paused}}",
+      "overdue": "Overdue",
+      "overdue_hint": "past the planned end date",
+      "planned": "Up next",
+      "planned_hint": "planned or in backlog"
+    },
+    "delivered": {
+      "title": "Delivered",
+      "empty": "No Demanda was completed in this period."
+    },
+    "active": {
+      "title": "In progress",
+      "empty": "No Demanda in progress."
+    },
+    "planned": {
+      "title": "Up next",
+      "empty": "Nothing in the queue."
+    },
+    "by_project": {
+      "title": "By project",
+      "empty": "No Demandas yet.",
+      "project": "Project",
+      "distribution": "Distribution",
+      "delivered": "Delivered",
+      "active": "In progress",
+      "planned": "Up next",
+      "overdue": "Overdue"
+    },
+    "badge": {
+      "overdue": "Overdue",
+      "paused": "Paused"
+    },
+    "tasks_progress": "{done} of {total} tasks",
+    "progress_label": "Progress of {name}",
+    "starts": "Starts {date}",
+    "no_start": "No start date",
+    "no_lead": "No lead",
+    "filters": {
+      "projects": "Projects",
+      "leads": "Leads",
+      "all_projects": "All projects",
+      "all_leads": "All leads",
+      "selected": "{count} selected",
+      "clear": "Clear filters"
+    },
+    "export_pdf": "Export PDF",
+    "show_all": "Show all ({count})",
+    "show_less": "Show less",
+    "columns": {
+      "module": "Demanda",
+      "project": "Project",
+      "lead": "Lead",
+      "progress": "Progress",
+      "tasks": "Tasks",
+      "due": "Due",
+      "start": "Start",
+      "status": "Status",
+      "delivered_on": "Completed on"
+    },
+    "print": {
+      "file_name": "Demandas report",
+      "filters": "Filters",
+      "no_filters": "none",
+      "issued_at": "Issued on {date}",
+      "completed_tasks": "Tasks completed",
+      "on_track": "On track",
+      "footer": "Progress = completed tasks ÷ tasks (cancelled excluded). Overdue = past the end date and not completed. Source: Plane."
+    }
   }
 }

@@ -1886,5 +1886,91 @@
     "banner": "Esta requisição foi convertida em uma Demanda.",
     "banner_named": "Esta requisição foi convertida na Demanda “{name}”.",
     "open_module": "Abrir Demanda"
+  },
+  "reports": "Relatórios",
+  "workspace_report": {
+    "eyebrow": "Relatório gerencial",
+    "title": "Panorama das demandas",
+    "period": {
+      "label": "Período",
+      "month": "Este mês",
+      "quarter": "Trimestre",
+      "year": "Este ano",
+      "all": "Tudo",
+      "range": "{from} a {to}",
+      "all_time": "Todo o histórico"
+    },
+    "kpi": {
+      "delivered": "Entregues",
+      "delivered_hint": "{count, plural, one {# tarefa concluída} other {# tarefas concluídas}}",
+      "active": "Em andamento",
+      "active_hint": "{count, plural, =0 {nenhuma pausada} one {# pausada} other {# pausadas}}",
+      "overdue": "Em atraso",
+      "overdue_hint": "passaram da data prevista",
+      "planned": "Na fila",
+      "planned_hint": "planejadas ou em backlog"
+    },
+    "delivered": {
+      "title": "Entregas",
+      "empty": "Nenhuma Demanda concluída neste período."
+    },
+    "active": {
+      "title": "Em andamento",
+      "empty": "Nenhuma Demanda em andamento."
+    },
+    "planned": {
+      "title": "Na fila",
+      "empty": "Nada na fila."
+    },
+    "by_project": {
+      "title": "Por projeto",
+      "empty": "Ainda não há Demandas.",
+      "project": "Projeto",
+      "distribution": "Distribuição",
+      "delivered": "Entregues",
+      "active": "Em andamento",
+      "planned": "Na fila",
+      "overdue": "Em atraso"
+    },
+    "badge": {
+      "overdue": "Atrasada",
+      "paused": "Pausada"
+    },
+    "tasks_progress": "{done} de {total} tarefas",
+    "progress_label": "Avanço de {name}",
+    "starts": "Início {date}",
+    "no_start": "Sem data de início",
+    "no_lead": "Sem responsável",
+    "filters": {
+      "projects": "Projetos",
+      "leads": "Responsáveis",
+      "all_projects": "Todos os projetos",
+      "all_leads": "Todos os responsáveis",
+      "selected": "{count} selecionados",
+      "clear": "Limpar filtros"
+    },
+    "export_pdf": "Exportar PDF",
+    "show_all": "Mostrar todas ({count})",
+    "show_less": "Mostrar menos",
+    "columns": {
+      "module": "Demanda",
+      "project": "Projeto",
+      "lead": "Responsável",
+      "progress": "Avanço",
+      "tasks": "Tarefas",
+      "due": "Prazo",
+      "start": "Início",
+      "status": "Situação",
+      "delivered_on": "Concluída em"
+    },
+    "print": {
+      "file_name": "Relatorio de demandas",
+      "filters": "Filtros",
+      "no_filters": "nenhum",
+      "issued_at": "Emitido em {date}",
+      "completed_tasks": "Tarefas concluídas",
+      "on_track": "No prazo",
+      "footer": "Avanço = tarefas concluídas ÷ tarefas (canceladas não contam). Em atraso = passou da data prevista sem ser concluída. Fonte: Plane."
+    }
   }
 }
