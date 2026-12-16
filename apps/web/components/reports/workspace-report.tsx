@@ -10,32 +10,42 @@ import { observer } from "mobx-react";
 import Link from "next/link";
 import useSWR from "swr";
 import { Button } from "@makeplane/propel/components/button";
-import { DownloadOutline } from "@makeplane/propel/icons";
+import { Icon } from "@makeplane/propel/components/icon";
+import { Input, InputGroup } from "@makeplane/propel/components/input";
+import { CalendarOutline, DownloadOutline, SearchOutline } from "@makeplane/propel/icons";
+import { ISSUE_PRIORITIES, MODULE_STATUS } from "@plane/constants";
 import { useTranslation } from "@plane/i18n";
+import { DateRangeSelect } from "@plane/blocks/property-select";
+import type { DateRangeValue } from "@plane/blocks/property-select";
 import { Loader } from "@plane/blocks/skeleton";
 import { Select } from "@plane/blocks/select";
-import type { IModule } from "@plane/types";
+import type { IModule, TIssuePriorities, TModuleStatus } from "@plane/types";
 import { cn, renderFormattedDate } from "@plane/utils";
 // hooks
 import { useMember } from "@/hooks/store/use-member";
 import { useModule } from "@/hooks/store/use-module";
 import { useProject } from "@/hooks/store/use-project";
+import { useUserProfile } from "@/hooks/store/user";
 // local imports
-import type { TProjectSummary, TReportPeriod } from "./report-data";
+import type { TDeadline, TProjectSummary, TReportFilters, TReportPeriod } from "./report-data";
 import {
+  EMPTY_REPORT_FILTERS,
   NO_LEAD,
   REPORT_DATE_FORMAT,
   buildWorkspaceReport,
   deliveredOn,
   filterModules,
   getModuleProgress,
-  getPeriodStart,
+  getPeriodRange,
   isModuleOverdue,
   isoDay,
 } from "./report-data";
 import { WorkspaceReportPrint } from "./report-print";
 
-const PERIODS: TReportPeriod[] = ["month", "quarter", "year", "all"];
+const PERIODS: TReportPeriod[] = ["month", "quarter", "year", "all", "custom"];
+const DEADLINES: TDeadline[] = ["overdue", "on_track", "no_date"];
+// cancelled Demandas never show in the report, so they are not offered as a filter
+const STATUSES = MODULE_STATUS.filter((s) => s.value !== "cancelled");
 const MAIN_LIMIT = 12;
 const SIDE_LIMIT = 6;
 
@@ -47,19 +57,23 @@ export const WorkspaceReport = observer(function WorkspaceReport({ workspaceSlug
   const { fetchWorkspaceModules } = useModule();
   const { getProjectById } = useProject();
   const { getUserDetails } = useMember();
+  const { data: userProfile } = useUserProfile();
   // filters
   const [period, setPeriod] = useState<TReportPeriod>("month");
-  const [projectIds, setProjectIds] = useState<string[]>([]);
-  const [leadIds, setLeadIds] = useState<string[]>([]);
+  const [customRange, setCustomRange] = useState<DateRangeValue>({ from: null, to: null });
+  const [filters, setFilters] = useState<TReportFilters>(EMPTY_REPORT_FILTERS);
+  const setFilter = <K extends keyof TReportFilters>(key: K, value: TReportFilters[K]) =>
+    setFilters((current) => ({ ...current, [key]: value }));
 
   const { data: modules, isLoading } = useSWR(`WORKSPACE_REPORT_MODULES_${workspaceSlug}`, () =>
     fetchWorkspaceModules(workspaceSlug)
   );
   const today = useMemo(() => new Date(), []);
   const todayIso = isoDay(today);
+  const range = useMemo(() => getPeriodRange(period, today, customRange), [period, today, customRange]);
   const report = useMemo(
-    () => buildWorkspaceReport(filterModules(modules ?? [], { projectIds, leadIds }), period, today),
-    [modules, projectIds, leadIds, period, today]
+    () => buildWorkspaceReport(filterModules(modules ?? [], filters, today), range, today),
+    [modules, filters, range, today]
   );
 
   const projectName = (projectId: string) => getProjectById(projectId)?.name ?? "—";
@@ -77,20 +91,43 @@ export const WorkspaceReport = observer(function WorkspaceReport({ workspaceSlug
       .sort((a, b) => a.label.localeCompare(b.label)),
     { id: NO_LEAD, label: t("workspace_report.no_lead") },
   ];
-  const hasFilters = projectIds.length > 0 || leadIds.length > 0;
-  const periodStart = getPeriodStart(period, today);
-  const periodRange = periodStart
-    ? t("workspace_report.period.range", {
-        from: renderFormattedDate(periodStart, REPORT_DATE_FORMAT),
-        to: renderFormattedDate(today, REPORT_DATE_FORMAT),
-      })
-    : t("workspace_report.period.all_time");
+  const statusOptions: TOption[] = STATUSES.map((s) => ({ id: s.value, label: t(s.i18n_label) }));
+  const priorityOptions: TOption[] = ISSUE_PRIORITIES.map((p) => ({ id: p.key, label: t(p.i18n_title) }));
+  const deadlineOptions: TOption[] = DEADLINES.map((d) => ({ id: d, label: t(`workspace_report.deadline.${d}`) }));
+
+  const filterGroups: { key: keyof Omit<TReportFilters, "search">; label: string; options: TOption[] }[] = [
+    { key: "projectIds", label: t("workspace_report.filters.projects"), options: projectOptions },
+    { key: "leadIds", label: t("workspace_report.filters.leads"), options: leadOptions },
+    { key: "statuses", label: t("workspace_report.filters.status"), options: statusOptions },
+    { key: "priorities", label: t("workspace_report.filters.priority"), options: priorityOptions },
+    { key: "deadlines", label: t("workspace_report.filters.deadline"), options: deadlineOptions },
+  ];
+  // "Projetos: A, B" for each active filter — shown in the PDF header
+  const activeFilters = [
+    ...filterGroups.flatMap(({ key, label, options }) => {
+      const selected = options.filter((o) => (filters[key] as string[]).includes(o.id));
+      return selected.length > 0 ? [`${label}: ${selected.map((o) => o.label).join(", ")}`] : [];
+    }),
+    ...(filters.search.trim() ? [`${t("workspace_report.filters.search")}: “${filters.search.trim()}”`] : []),
+  ];
+
+  const date = (value: string | undefined) => renderFormattedDate(value, REPORT_DATE_FORMAT);
+  const periodRange =
+    period !== "custom" && range.start
+      ? t("workspace_report.period.range", { from: date(range.start), to: date(todayIso) })
+      : range.start && range.end
+        ? t("workspace_report.period.range", { from: date(range.start), to: date(range.end) })
+        : range.start
+          ? t("workspace_report.period.from_only", { date: date(range.start) })
+          : range.end
+            ? t("workspace_report.period.to_only", { date: date(range.end) })
+            : t("workspace_report.period.all_time");
   const summarize = (selected: TOption[], placeholder: string) =>
     selected.length === 0
       ? placeholder
       : selected.length <= 2
-        ? selected.map((o) => o.label).join(", ")
-        : t("workspace_report.filters.selected", { count: selected.length });
+        ? `${placeholder}: ${selected.map((o) => o.label).join(", ")}`
+        : `${placeholder}: ${t("workspace_report.filters.selected", { count: selected.length })}`;
 
   const handleExport = () => {
     // the browser suggests the document title as the PDF file name
@@ -102,63 +139,89 @@ export const WorkspaceReport = observer(function WorkspaceReport({ workspaceSlug
 
   return (
     <div className="flex h-full w-full flex-col overflow-hidden">
-      <div className="flex flex-wrap items-center gap-2 border-b border-subtle bg-surface-1 px-page-x py-2">
-        <div
-          role="group"
-          aria-label={t("workspace_report.period.label")}
-          className="flex rounded-md border border-subtle bg-layer-1 p-0.5"
-        >
-          {PERIODS.map((value) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={period === value}
-              onClick={() => setPeriod(value)}
-              className={cn(
-                "rounded px-2.5 py-1 text-body-xs-medium text-secondary transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-accent-strong",
-                { "bg-surface-1 text-primary shadow-sm": period === value }
-              )}
-            >
-              {t(`workspace_report.period.${value}`)}
-            </button>
-          ))}
-        </div>
-        <FilterSelect
-          options={projectOptions}
-          value={projectIds}
-          onChange={setProjectIds}
-          label={(selected) => summarize(selected, t("workspace_report.filters.all_projects"))}
-          placeholder={t("workspace_report.filters.projects")}
-        />
-        <FilterSelect
-          options={leadOptions}
-          value={leadIds}
-          onChange={setLeadIds}
-          label={(selected) => summarize(selected, t("workspace_report.filters.all_leads"))}
-          placeholder={t("workspace_report.filters.leads")}
-        />
-        {hasFilters && (
-          <button
-            type="button"
-            onClick={() => {
-              setProjectIds([]);
-              setLeadIds([]);
-            }}
-            className="rounded px-2 py-1 text-body-xs-medium text-accent-primary hover:underline focus-visible:outline-2 focus-visible:outline-accent-strong"
+      <div className="flex flex-col gap-2 border-b border-subtle bg-surface-1 px-page-x py-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div
+            role="group"
+            aria-label={t("workspace_report.period.label")}
+            className="flex rounded-md border border-subtle bg-layer-1 p-0.5"
           >
-            {t("workspace_report.filters.clear")}
-          </button>
-        )}
-        <span className="ml-auto text-body-xs-regular text-tertiary tabular-nums">{periodRange}</span>
-        <Button
-          variant="secondary"
-          size="md"
-          stretch="auto"
-          icon={<DownloadOutline />}
-          onClick={handleExport}
-          disabled={!modules}
-          label={t("workspace_report.export_pdf")}
-        />
+            {PERIODS.map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={period === value}
+                onClick={() => setPeriod(value)}
+                className={cn(
+                  "rounded px-2.5 py-1 text-body-xs-medium text-secondary transition-colors hover:text-primary focus-visible:outline-2 focus-visible:outline-accent-strong",
+                  { "bg-surface-1 text-primary shadow-sm": period === value }
+                )}
+              >
+                {t(`workspace_report.period.${value}`)}
+              </button>
+            ))}
+          </div>
+          {period === "custom" && (
+            <DateRangeSelect
+              variant="select-md"
+              value={customRange}
+              onChange={setCustomRange}
+              mergeDates
+              formatToken={REPORT_DATE_FORMAT}
+              placeholder={t("workspace_report.period.pick_dates")}
+              weekStartsOn={userProfile?.start_of_the_week}
+              icon={<CalendarOutline aria-hidden="true" />}
+              isActive={!!customRange.from}
+              clearable
+            />
+          )}
+          <span className="text-body-xs-regular text-tertiary tabular-nums">{periodRange}</span>
+          <div className="ml-auto">
+            <Button
+              variant="secondary"
+              size="md"
+              stretch="auto"
+              icon={<DownloadOutline />}
+              onClick={handleExport}
+              disabled={!modules}
+              label={t("workspace_report.export_pdf")}
+            />
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="w-56">
+            <InputGroup size="md">
+              <Icon icon={SearchOutline} tint="tertiary" />
+              <Input
+                size="md"
+                type="search"
+                aria-label={t("workspace_report.filters.search")}
+                placeholder={t("workspace_report.filters.search_placeholder")}
+                value={filters.search}
+                onChange={(e) => setFilter("search", e.target.value)}
+              />
+            </InputGroup>
+          </div>
+          {filterGroups.map(({ key, label, options }) => (
+            <FilterSelect
+              key={key}
+              options={options}
+              value={filters[key] as string[]}
+              onChange={(value) => setFilter(key, value as TModuleStatus[] & TIssuePriorities[] & TDeadline[])}
+              label={(selected) => summarize(selected, label)}
+              placeholder={label}
+            />
+          ))}
+          {activeFilters.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setFilters(EMPTY_REPORT_FILTERS)}
+              className="rounded px-2 py-1 text-body-xs-medium text-accent-primary hover:underline focus-visible:outline-2 focus-visible:outline-accent-strong"
+            >
+              {t("workspace_report.filters.clear", { count: activeFilters.length })}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="flex-1 overflow-y-auto vertical-scrollbar scrollbar-md">
@@ -344,10 +407,7 @@ export const WorkspaceReport = observer(function WorkspaceReport({ workspaceSlug
         <WorkspaceReportPrint
           report={report}
           periodRange={periodRange}
-          filters={[
-            ...projectOptions.filter((o) => projectIds.includes(o.id)).map((o) => o.label),
-            ...leadOptions.filter((o) => leadIds.includes(o.id)).map((o) => o.label),
-          ]}
+          filters={activeFilters}
           today={today}
           projectName={projectName}
           leadName={leadName}

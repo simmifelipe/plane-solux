@@ -1898,7 +1898,11 @@
       "year": "This year",
       "all": "All time",
       "range": "{from} to {to}",
-      "all_time": "All time"
+      "all_time": "All time",
+      "custom": "Custom",
+      "pick_dates": "Pick dates",
+      "from_only": "From {date}",
+      "to_only": "Until {date}"
     },
     "kpi": {
       "delivered": "Delivered",
@@ -1944,10 +1948,13 @@
     "filters": {
       "projects": "Projects",
       "leads": "Leads",
-      "all_projects": "All projects",
-      "all_leads": "All leads",
       "selected": "{count} selected",
-      "clear": "Clear filters"
+      "clear": "Clear filters ({count})",
+      "status": "Status",
+      "priority": "Priority",
+      "deadline": "Deadline",
+      "search": "Search",
+      "search_placeholder": "Search Demandas…"
     },
     "export_pdf": "Export PDF",
     "show_all": "Show all ({count})",
@@ -1970,7 +1977,12 @@
       "issued_at": "Issued on {date}",
       "completed_tasks": "Tasks completed",
       "on_track": "On track",
-      "footer": "Progress = completed tasks ÷ tasks (cancelled excluded). Overdue = past the end date and not completed. Source: Plane."
+      "footer": "The period applies to deliveries; in progress and up next show the current state. Progress = completed tasks ÷ tasks (cancelled excluded). Overdue = past the end date and not completed. Source: Plane."
+    },
+    "deadline": {
+      "overdue": "Overdue",
+      "on_track": "On time",
+      "no_date": "No end date"
     }
   }
 }

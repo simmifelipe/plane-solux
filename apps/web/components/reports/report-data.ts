@@ -4,11 +4,16 @@
  * See the LICENSE file for details.
  */
 
-import type { IModule } from "@plane/types";
+import type { IModule, TIssuePriorities, TModuleStatus } from "@plane/types";
 
 export const REPORT_DATE_FORMAT = "dd/MM/yyyy";
 
-export type TReportPeriod = "month" | "quarter" | "year" | "all";
+export type TReportPeriod = "month" | "quarter" | "year" | "all" | "custom";
+
+/** Inclusive YYYY-MM-DD bounds; a missing end means "no bound". */
+export type TPeriodRange = { start?: string; end?: string };
+
+export type TDeadline = "overdue" | "on_track" | "no_date";
 
 export type TProjectSummary = {
   projectId: string;
@@ -27,7 +32,23 @@ export type TWorkspaceReport = {
   byProject: TProjectSummary[];
 };
 
-export type TReportFilters = { projectIds: string[]; leadIds: string[] };
+export type TReportFilters = {
+  projectIds: string[];
+  leadIds: string[];
+  statuses: TModuleStatus[];
+  priorities: TIssuePriorities[];
+  deadlines: TDeadline[];
+  search: string;
+};
+
+export const EMPTY_REPORT_FILTERS: TReportFilters = {
+  projectIds: [],
+  leadIds: [],
+  statuses: [],
+  priorities: [],
+  deadlines: [],
+  search: "",
+};
 
 /** Lead filter value for Demandas without a lead. */
 export const NO_LEAD = "none";
@@ -36,13 +57,19 @@ const toDay = (value: string) => value.slice(0, 10);
 export const isoDay = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
-/** First day (YYYY-MM-DD) of the period that contains `today`; undefined means no lower bound. */
-export const getPeriodStart = (period: TReportPeriod, today: Date): string | undefined => {
+/** Presets run from the start of the current month/quarter/year; "custom" uses the picked dates. */
+export const getPeriodRange = (
+  period: TReportPeriod,
+  today: Date,
+  custom: { from: Date | null; to: Date | null }
+): TPeriodRange => {
   const year = today.getFullYear();
-  if (period === "month") return isoDay(new Date(year, today.getMonth(), 1));
-  if (period === "quarter") return isoDay(new Date(year, Math.floor(today.getMonth() / 3) * 3, 1));
-  if (period === "year") return isoDay(new Date(year, 0, 1));
-  return undefined;
+  if (period === "month") return { start: isoDay(new Date(year, today.getMonth(), 1)) };
+  if (period === "quarter") return { start: isoDay(new Date(year, Math.floor(today.getMonth() / 3) * 3, 1)) };
+  if (period === "year") return { start: isoDay(new Date(year, 0, 1)) };
+  if (period === "custom")
+    return { start: custom.from ? isoDay(custom.from) : undefined, end: custom.to ? isoDay(custom.to) : undefined };
+  return {};
 };
 
 /** Share of a Demanda's Tarefas that are done; cancelled ones do not count. */
@@ -57,20 +84,37 @@ export const isModuleOverdue = (module: IModule, todayIso: string) =>
   module.status !== "cancelled" &&
   toDay(module.target_date) < todayIso;
 
+export const getDeadline = (module: IModule, todayIso: string): TDeadline =>
+  !module.target_date ? "no_date" : isModuleOverdue(module, todayIso) ? "overdue" : "on_track";
+
+const normalize = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase();
+
 // A completed Demanda always gets an end date (see module form), so target_date is when it was delivered.
 export const deliveredOn = (module: IModule) => toDay(module.target_date ?? module.updated_at);
 
-/** Empty lists mean "no filter". */
-export const filterModules = (modules: IModule[], { projectIds, leadIds }: TReportFilters) =>
-  modules.filter(
-    (module) =>
-      (projectIds.length === 0 || projectIds.includes(module.project_id)) &&
-      (leadIds.length === 0 || leadIds.includes(module.lead_id ?? NO_LEAD))
-  );
+const allows = <T>(selected: T[], value: T) => selected.length === 0 || selected.includes(value);
 
-export const buildWorkspaceReport = (modules: IModule[], period: TReportPeriod, today: Date): TWorkspaceReport => {
+/** Empty lists mean "no filter". The search ignores case and accents. */
+export const filterModules = (modules: IModule[], filters: TReportFilters, today: Date) => {
   const todayIso = isoDay(today);
-  const periodStart = getPeriodStart(period, today);
+  const search = normalize(filters.search.trim());
+  return modules.filter(
+    (module) =>
+      allows(filters.projectIds, module.project_id) &&
+      allows(filters.leadIds, module.lead_id ?? NO_LEAD) &&
+      allows(filters.statuses, module.status ?? "backlog") &&
+      allows(filters.priorities, module.priority ?? "none") &&
+      allows(filters.deadlines, getDeadline(module, todayIso)) &&
+      (!search || normalize(module.name).includes(search))
+  );
+};
+
+export const buildWorkspaceReport = (modules: IModule[], range: TPeriodRange, today: Date): TWorkspaceReport => {
+  const todayIso = isoDay(today);
   const report: TWorkspaceReport = {
     active: [],
     delivered: [],
@@ -93,7 +137,8 @@ export const buildWorkspaceReport = (modules: IModule[], period: TReportPeriod, 
     if (module.archived_at || module.status === "cancelled") continue;
     const summary = projectSummary(module.project_id);
     if (module.status === "completed") {
-      if (!periodStart || deliveredOn(module) >= periodStart) {
+      const day = deliveredOn(module);
+      if ((!range.start || day >= range.start) && (!range.end || day <= range.end)) {
         report.delivered.push(module);
         report.completedTasks += module.completed_issues;
         summary.delivered += 1;

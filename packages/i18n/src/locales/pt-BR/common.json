@@ -1898,7 +1898,11 @@
       "year": "Este ano",
       "all": "Tudo",
       "range": "{from} a {to}",
-      "all_time": "Todo o histórico"
+      "all_time": "Todo o histórico",
+      "custom": "Personalizado",
+      "pick_dates": "Escolher datas",
+      "from_only": "A partir de {date}",
+      "to_only": "Até {date}"
     },
     "kpi": {
       "delivered": "Entregues",
@@ -1944,10 +1948,13 @@
     "filters": {
       "projects": "Projetos",
       "leads": "Responsáveis",
-      "all_projects": "Todos os projetos",
-      "all_leads": "Todos os responsáveis",
       "selected": "{count} selecionados",
-      "clear": "Limpar filtros"
+      "clear": "Limpar filtros ({count})",
+      "status": "Status",
+      "priority": "Prioridade",
+      "deadline": "Prazo",
+      "search": "Busca",
+      "search_placeholder": "Buscar demanda…"
     },
     "export_pdf": "Exportar PDF",
     "show_all": "Mostrar todas ({count})",
@@ -1970,7 +1977,12 @@
       "issued_at": "Emitido em {date}",
       "completed_tasks": "Tarefas concluídas",
       "on_track": "No prazo",
-      "footer": "Avanço = tarefas concluídas ÷ tarefas (canceladas não contam). Em atraso = passou da data prevista sem ser concluída. Fonte: Plane."
+      "footer": "O período vale para as entregas; em andamento e na fila mostram a situação atual. Avanço = tarefas concluídas ÷ tarefas (canceladas não contam). Em atraso = passou da data prevista sem ser concluída. Fonte: Plane."
+    },
+    "deadline": {
+      "overdue": "Atrasadas",
+      "on_track": "No prazo",
+      "no_date": "Sem prazo"
     }
   }
 }
